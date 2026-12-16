@@ -1358,12 +1358,13 @@ async function fetchV2ServerRuntime(
     active && typeof active === "object" && !Array.isArray(active)
       ? (active as Record<string, unknown>)
       : {};
-  const familyActive = familySessionIds.some((sessionId) => sessionId in activeRecord);
+  // Subagents running after the root goes idle must not make the pane busy.
+  const rootActive = rootSessionId in activeRecord;
   const status: RuntimeStatus = hasSelectableFamilyForm
     ? "waiting-question"
     : hasBlocker
       ? "waiting-input"
-      : familyActive
+      : rootActive
         ? "running"
         : "idle";
 

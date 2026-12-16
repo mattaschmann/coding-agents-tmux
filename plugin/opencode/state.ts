@@ -173,15 +173,15 @@ export function derivePaneState(
   const hasPermissions = familySessionIds.some(
     (sessionID) => (context.data.session.permission.list(sessionID)?.length ?? 0) > 0,
   );
-  const hasPending = familySessionIds.some(
-    (sessionID) => (context.data.session.pending.list(sessionID)?.length ?? 0) > 0,
-  );
-  const familyStatuses = familySessionIds.map(
-    (sessionID) =>
-      options.statusOverrides?.get(sessionID) ?? context.data.session.status(sessionID),
-  );
+  // Only the root's own turn counts as running: background subagents keep working
+  // after the root goes idle, and the pane should read as idle (ready for input).
+  // Child permissions/forms above still surface because they need the user.
+  const rootStatus =
+    options.statusOverrides?.get(rootSessionId) ?? context.data.session.status(rootSessionId);
   const hasRunning =
-    hasPending || familyStatuses.some((status) => status === "running" || status === "retry");
+    (context.data.session.pending.list(rootSessionId)?.length ?? 0) > 0 ||
+    rootStatus === "running" ||
+    rootStatus === "retry";
 
   let status: RuntimeStatus;
   let detail: string;
@@ -193,10 +193,10 @@ export function derivePaneState(
     detail = "session family has pending input";
   } else if (hasRunning) {
     status = "running";
-    detail = "session family is running";
+    detail = "root session is running";
   } else {
     status = "idle";
-    detail = "session family is idle";
+    detail = "root session is idle";
   }
 
   return {

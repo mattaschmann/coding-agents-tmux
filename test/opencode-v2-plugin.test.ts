@@ -152,24 +152,25 @@ function emit(handlers: Map<string, Set<(event: Event) => void>>, event: Event):
   for (const handler of handlers.get(event.type) ?? []) handler(event);
 }
 
-test("derivePaneState keeps root identity while aggregating child activity", () => {
+test("derivePaneState keeps root identity and ignores running subagents", () => {
   const fx = fixture();
+  const options = { paneId: "%7", target: "dev:1.2", sourceEventType: "plugin.init", now: 100 };
 
-  const state = derivePaneState(fx.context, "ses_child_a", {
-    paneId: "%7",
-    target: "dev:1.2",
-    sourceEventType: "plugin.init",
-    now: 100,
-  });
+  const state = derivePaneState(fx.context, "ses_child_a", options);
 
   assert.equal(state.sessionId, "ses_root_a");
   assert.equal(state.selectedSessionId, "ses_child_a");
   assert.deepEqual(state.familySessionIds, ["ses_root_a", "ses_child_a"]);
   assert.equal(state.title, "Root A");
   assert.equal(state.directory, "/work/a");
-  assert.equal(state.status, "running");
-  assert.equal(state.activity, "busy");
+  assert.equal(state.status, "idle");
+  assert.equal(state.activity, "idle");
   assert.equal(state.opencodeGeneration, "v2");
+
+  fx.status.set("ses_root_a", "running");
+  const rootRunning = derivePaneState(fx.context, "ses_child_a", options);
+  assert.equal(rootRunning.status, "running");
+  assert.equal(rootRunning.activity, "busy");
 });
 
 test("selectable forms anywhere in the selected root family are questions", () => {
@@ -389,14 +390,14 @@ test("event status overrides expire after publication so cache recovery can win"
 
   emit(fx.handlers, {
     type: "session.status",
-    data: { sessionID: "ses_child_a", status: { type: "busy" } },
+    data: { sessionID: "ses_root_a", status: { type: "busy" } },
   });
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(writes.at(-1)?.status, "running");
 
   emit(fx.handlers, {
     type: "form.replied",
-    data: { id: "frm_1", sessionID: "ses_child_a", answer: {} },
+    data: { id: "frm_1", sessionID: "ses_root_a", answer: {} },
   });
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(writes.at(-1)?.status, "idle");

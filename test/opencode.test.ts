@@ -1342,7 +1342,7 @@ test("V2 server classifies a selectable child form when the root session is sele
   }
 });
 
-test("V2 server discovers active child sessions from the stable session listing without plugin state", async () => {
+test("V2 server reports idle while only a child session is active", async () => {
   const restoreEnv = setEnv({
     CODING_AGENTS_TMUX_STATE_DIR: mkdtempSync(join(tmpdir(), "empty-plugin-state-")),
   });
@@ -1386,7 +1386,7 @@ test("V2 server discovers active child sessions from the stable session listing 
       }),
     });
 
-    assert.equal(summary?.runtime.status, "running");
+    assert.equal(summary?.runtime.status, "idle");
     assert.ok(calls.includes("/api/session"));
     assert.ok(calls.includes("/api/session/grandchild-running/permission"));
     assert.ok(calls.every((path) => path !== "/session/status"));
